@@ -50,7 +50,7 @@ def configuracion():
 def construir_payload(messages, tools=None):
     """El cuerpo JSON de la petición."""
     cfg = configuracion()
-    # >>> TODO W01: Crea payload, un diccionario con "model" (cfg["modelo"]) y "messages" (la lista recibida).
+    # >>> TODO W01: Reemplaza el raise. Crea payload, un diccionario con "model" (cfg["modelo"]) y "messages" (la lista recibida).
     raise NotImplementedError("TODO W01: completa la parte marcada en construir_payload")
     # <<< TODO W01
     if tools:
@@ -79,7 +79,7 @@ def enviar(payload):
     """Envía la petición y devuelve el cuerpo de la respuesta como diccionario."""
     solicitud = preparar_solicitud(payload)
     try:
-        # >>> TODO W01: Abre la solicitud con urllib.request.urlopen(solicitud, timeout=TIMEOUT_S) y guarda en cuerpo lo que leas (respuesta.read(MAX_BYTES + 1)).
+        # >>> TODO W01: Reemplaza el raise. Abre la solicitud con urllib.request.urlopen dentro de un with («as respuesta»), con timeout=TIMEOUT_S, y dentro del with guarda en cuerpo lo que leas (como máximo MAX_BYTES + 1 bytes).
         raise NotImplementedError("TODO W01: completa la parte marcada en enviar")
         # <<< TODO W01
     except urllib.error.HTTPError as error:
@@ -100,7 +100,7 @@ def enviar(payload):
 
 def extraer(respuesta):
     """Lo que nos importa de la respuesta del proveedor."""
-    # >>> TODO W01: De respuesta["choices"][0] toma "message" y "finish_reason"; agrega "usage" con respuesta.get("usage").
+    # >>> TODO W01: Reemplaza el raise. De respuesta["choices"][0] toma "message" y "finish_reason", agrega "usage" con respuesta.get("usage") y devuelve el diccionario.
     raise NotImplementedError("TODO W01: completa la parte marcada en extraer")
     # <<< TODO W01
 
