@@ -1,5 +1,5 @@
 {
   "_leeme": "Dirección publicada de la plataforma ORIGAMI (repositorio origami-agent-playground). La completa quien facilita, antes de publicar este repositorio: solo el origen, con https y sin ruta ni barra final, por ejemplo https://<tu-proyecto>.vercel.app. El servidor local (visualizer/server.py) solo responde a ese origen y a los de origenes_permitidos. Para probar la plataforma en tu computadora, no edites este archivo: inicia el servidor con --origen http://localhost:5173.",
-  "plataforma_url": "",
+  "plataforma_url": "https://origami-agent-playground.vercel.app",
   "origenes_permitidos": []
 }
