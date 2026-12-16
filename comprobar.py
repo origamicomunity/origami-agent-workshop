@@ -304,6 +304,17 @@ def sin_empezar(region):
     return len(codigo) == 1 and bool(PENDIENTE.match(codigo[0]))
 
 
+def marcador_restante(region):
+    """Si la región ya tiene código pero conserva la línea raise NotImplementedError: su número de línea (D-121)."""
+    codigo = [(i, l.strip()) for i, l in enumerate(region["cuerpo"]) if l.strip() and not l.strip().startswith("#")]
+    if len(codigo) < 2:
+        return None
+    for i, texto in codigo:
+        if PENDIENTE.match(texto):
+            return region["marca_inicio"] + 1 + i
+    return None
+
+
 def estado_region(reto):
     """sin_marcas · sin_empezar · modificada (sin ejecutar pruebas)."""
     region = region_de(reto)
@@ -428,15 +439,26 @@ def correr_pruebas(ids):
 
 
 # --- Comprobar un microdesafío --------------------------------------------------------
-def explicar(fallo):
-    """Una explicación breve en español del tipo de error."""
+def nombre_conocido(reto, fallo):
+    """Si el fallo es un NameError de un nombre que la región crea o usa: de dónde sale y cómo crearlo (D-121)."""
+    if fallo.get("tipo") != "NameError":
+        return None
+    nombre = re.search(r"name '(\w+)'", fallo.get("mensaje") or "")
+    return ((reto or {}).get("nombres") or {}).get(nombre.group(1)) if nombre else None
+
+
+def explicar(fallo, reto=None):
+    """Una explicación breve en español del tipo de error. reto: su mapa, para explicar de dónde sale cada nombre."""
     tipo, mensaje = fallo.get("tipo"), fallo.get("mensaje") or ""
     if tipo == "NotImplementedError":
         return "Una región todavía tiene raise NotImplementedError."
     if tipo == "NameError":
         nombre = re.search(r"name '(\w+)'", mensaje)
-        return "Python no conoce el nombre {}: ¿lo creaste dentro de tu región? ¿Está bien escrito?".format(
-            nombre.group(1) if nombre else "")
+        nombre = nombre.group(1) if nombre else ""
+        origen = nombre_conocido(reto, fallo)
+        if origen:
+            return "Python no conoce el nombre {}. {}".format(nombre, origen["origen"])
+        return "Python no conoce el nombre {}: ¿lo creaste dentro de tu región? ¿Está bien escrito?".format(nombre)
     if tipo == "KeyError":
         return "Se buscó la clave {} y no existe en ese diccionario.".format(mensaje)
     if tipo == "AssertionError":
@@ -454,6 +476,26 @@ def explicar(fallo):
     if tipo == "ErrorProveedor":
         return "El proveedor informó un fallo: " + mensaje
     return "{}: {}".format(tipo, mensaje.splitlines()[0] if mensaje else "")
+
+
+def agrupar_fallas(malas):
+    """Agrupa las comprobaciones que fallan por la misma causa: misma explicación y misma línea."""
+    grupos = {}
+    for f in malas:
+        w = f.get("donde") or {}
+        grupos.setdefault((f.get("explicacion"), w.get("archivo"), w.get("linea")), []).append(f)
+    return list(grupos.values())
+
+
+def comparar_con_anterior(anterior, filas):
+    """Qué cambió desde la comprobación anterior: cuántas pasaban y cuáles empezaron o dejaron de pasar (D-121)."""
+    previas = {f.get("prueba"): f.get("ok") for f in anterior.get("evidencia") or [] if isinstance(f, dict)}
+    if not previas or anterior.get("total") != len(filas):
+        return None, None
+    antes = {"pasan": anterior.get("pasan", 0), "total": anterior["total"]}
+    cambios = {"ahora_pasan": [f["que"] for f in filas if f["ok"] and previas.get(f["prueba"]) is False],
+               "dejaron": [f["que"] for f in filas if not f["ok"] and previas.get(f["prueba"]) is True]}
+    return antes, cambios
 
 
 def comprobar_reto(clave, mapa, resultados, silencioso=False, por_recuperacion=False):
@@ -535,12 +577,23 @@ def comprobar_reto(clave, mapa, resultados, silencioso=False, por_recuperacion=F
             decir(gris("   " + salida.splitlines()[-1][:300]))
         datos = {}
 
+    marcador = marcador_restante(region)
+
     def fila(prueba):
         d = (datos or {}).get(prueba["prueba"]) or {"ok": False, "tipo": "SinResultado", "mensaje": error or ""}
         item = {"prueba": prueba["prueba"], "que": prueba["que"], "ok": bool(d.get("ok")), "concepto": prueba.get("concepto")}
         if not item["ok"]:
-            item.update({"tipo": d.get("tipo"), "explicacion": explicar(d), "donde": d.get("donde"),
+            item.update({"tipo": d.get("tipo"), "explicacion": explicar(d, reto), "donde": d.get("donde"),
                          "si_falla": prueba.get("si_falla"), "subcasos": [s.get("caso") for s in d.get("subcasos", [])][:6]})
+            conocido = nombre_conocido(reto, d)
+            if conocido:  # La pista de la prueba hablaría de lo que esa prueba mide, no del nombre que falta.
+                item["si_falla"] = conocido["pista"]
+            if marcador and d.get("tipo") == "NotImplementedError" and reto["funcion"] in (d.get("mensaje") or ""):
+                # Escribió su código pero dejó el marcador: la pista de la prueba hablaría de otra cosa (D-121).
+                item["explicacion"] = ("Escribiste tu código, pero la línea raise NotImplementedError(...) sigue en tu región "
+                                       "(línea {}). Python se detiene ahí y nunca usa lo que escribiste.".format(marcador))
+                item["si_falla"] = "Borra la línea {} de {}: tu código ocupa su lugar.".format(marcador, reto["archivo"])
+                item["marcador"] = marcador
             if d.get("tipo") == "AssertionError":
                 item["detalle"] = (d.get("mensaje") or "")[:400]
         if prueba.get("de"):
@@ -553,20 +606,34 @@ def comprobar_reto(clave, mapa, resultados, silencioso=False, por_recuperacion=F
     contexto_ok = all(f["ok"] for f in filas_contexto)
     superado = bool(datos) and pasan == len(filas_evidencia) and contexto_ok
 
+    def detalle(f):
+        decir("      Qué pasó: {}".format(f["explicacion"]))
+        if f.get("donde"):
+            w = f["donde"]
+            decir("      Dónde: {}, línea {}, en {}(): {}".format(w["archivo"], w["linea"], w["funcion"], w["codigo"]))
+        if f.get("subcasos"):
+            decir("      Casos que fallan: {}".format(", ".join(f["subcasos"])))
+        decir(gris("      Pista: {}".format(f["si_falla"])))
+        if f.get("concepto") in mapa.get("conceptos", {}):
+            decir(gris("      Repasa en la página: {}".format(mapa["conceptos"][f["concepto"]])))
+
+    # La misma causa (un nombre que no existe, el marcador que quedó) se explica una sola vez (D-121).
+    grupos = agrupar_fallas([f for f in filas_evidencia if not f["ok"]])
+    causa_de = {id(f): i for i, g in enumerate(grupos, start=1) for f in g}
     decir()
     decir("Tu parte")
     for f in filas_evidencia:
-        decir("  {} {}".format(verde(T.ok) if f["ok"] else rojo(T.mal), f["que"]))
-        if not f["ok"]:
-            decir("      Qué pasó: {}".format(f["explicacion"]))
-            if f.get("donde"):
-                w = f["donde"]
-                decir("      Dónde: {}, línea {}, en {}(): {}".format(w["archivo"], w["linea"], w["funcion"], w["codigo"]))
-            if f.get("subcasos"):
-                decir("      Casos que fallan: {}".format(", ".join(f["subcasos"])))
-            decir(gris("      Pista: {}".format(f["si_falla"])))
-            if f.get("concepto") in mapa.get("conceptos", {}):
-                decir(gris("      Repasa en la página: {}".format(mapa["conceptos"][f["concepto"]])))
+        nota = gris("  · causa {}".format(causa_de[id(f)])) if not f["ok"] and len(grupos) > 1 else ""
+        decir("  {} {}{}".format(verde(T.ok) if f["ok"] else rojo(T.mal), f["que"], nota))
+        if not f["ok"] and len(grupos) == 1 and len(grupos[0]) == 1:
+            detalle(f)
+    if len(grupos) == 1 and len(grupos[0]) > 1:
+        decir("    Una sola causa para las {} que fallan:".format(len(grupos[0])))
+        detalle(grupos[0][0])
+    elif len(grupos) > 1:
+        for i, g in enumerate(grupos, start=1):
+            decir("    Causa {} de {}{}".format(i, len(grupos), " · empieza por esta" if i == 1 else ""))
+            detalle(g[0])
     if filas_contexto:
         decir("Lo que ya funcionaba (no debe romperse)")
         grupos = {}
@@ -594,9 +661,12 @@ def comprobar_reto(clave, mapa, resultados, silencioso=False, por_recuperacion=F
         registro["estado"] = "al_dia_por_checkpoint"
     else:
         registro["estado"] = "superado" if superado else "en_curso"
+    antes, cambios = comparar_con_anterior(previo.get("ultimo") or {}, filas_evidencia)
     registro["ultimo"] = {"fecha": ahora(), "ok": superado, "pasan": pasan, "total": len(filas_evidencia),
                           "contexto_ok": contexto_ok, "evidencia": filas_evidencia, "contexto": filas_contexto,
                           "nuevo_intento": nuevo_intento}
+    if antes:
+        registro["ultimo"].update({"antes": antes, "cambios": cambios})
     if superado and not previo.get("superado_en"):
         registro["superado_en"] = ahora()
     resultados["retos"][clave] = registro
@@ -611,6 +681,12 @@ def comprobar_reto(clave, mapa, resultados, silencioso=False, por_recuperacion=F
         if pasan == len(filas_evidencia) and not contexto_ok:
             texto = "Tu parte pasa, pero se rompió algo que ya funcionaba."
         decir(rojo("{} {} Todavía no está superado.".format(T.mal, texto)))
+        if antes and (antes["pasan"] != pasan or cambios["ahora_pasan"] or cambios["dejaron"]):
+            decir(gris("   Desde tu comprobación anterior: {} de {} → {} de {}.".format(antes["pasan"], antes["total"], pasan, len(filas_evidencia))))
+            for que in cambios["ahora_pasan"]:
+                decir(verde("   {} Ahora pasa: {}".format(T.ok, que)))
+            for que in cambios["dejaron"]:
+                decir(rojo("   {} Dejó de pasar: {}".format(T.mal, que)))
         if not nuevo_intento and previo.get("huella") == h:
             decir(gris("   Es el mismo código que tu intento anterior: no cuenta como intento nuevo."))
         if registro.get("intentos", 0) >= 1:

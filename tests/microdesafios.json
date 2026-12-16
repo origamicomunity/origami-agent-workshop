@@ -1,6 +1,6 @@
 {
-  "version": 2,
-  "nota": "Mapa de microdesafíos: qué prueba demuestra cada parte. Lo usa comprobar.py y lo vigila visualizer/tests/test_curso.py. Evidencia: falla con la región vacía o con valores escritos a mano, y pasa con la solución aunque las otras regiones sigan pendientes (D-96). Contexto: protege lo ya dado y debe seguir en verde. concepto: la sección de la lección que conviene repasar si falla.",
+  "version": 3,
+  "nota": "Mapa de microdesafíos: qué prueba demuestra cada parte. Lo usa comprobar.py y lo vigila visualizer/tests/test_curso.py. Evidencia: falla con la región vacía o con valores escritos a mano, y pasa con la solución aunque las otras regiones sigan pendientes (D-96). Contexto: protege lo ya dado y debe seguir en verde. concepto: la sección de la lección que conviene repasar si falla. nombres: de dónde sale cada nombre que la región crea o usa; comprobar.py lo dice cuando Python no conoce ese nombre (D-121).",
   "conceptos": {
     "api": "Aprende 1 · El modelo vive en otra computadora",
     "peticion": "Aprende 2 · Petición y respuesta",
@@ -43,7 +43,13 @@
           "concepto": "payload"
         }
       ],
-      "contexto": []
+      "contexto": [],
+      "nombres": {
+        "payload": {
+          "origen": "Es la variable que tu región tiene que crear, con ese nombre exacto: el código de abajo la usa (payload[CAMPO_LIMITE] = …).",
+          "pista": "Empieza tu región con payload = { … }: un diccionario con las dos claves."
+        }
+      }
     },
     "1.2": {
       "etapa": "W01",
@@ -108,7 +114,17 @@
           "concepto": "fallos"
         }
       ],
-      "contexto": []
+      "contexto": [],
+      "nombres": {
+        "respuesta": {
+          "origen": "En tu región, respuesta es el nombre que crea with urllib.request.urlopen(…) as respuesta:. Sin el «with … as respuesta», ese nombre no existe.",
+          "pista": "Escribe la apertura como en «El Python de W01 · 4»: with urllib.request.urlopen(…) as respuesta: y, debajo, con 4 espacios más, la lectura."
+        },
+        "cuerpo": {
+          "origen": "Es la variable donde tu región deja los bytes leídos: la usan las líneas de abajo (len(cuerpo) > MAX_BYTES).",
+          "pista": "Dentro del with, guarda la lectura en cuerpo: cuerpo = respuesta.read(…)."
+        }
+      }
     },
     "1.3": {
       "etapa": "W01",
@@ -144,7 +160,13 @@
           "si_falla": "Si extraer atrapa excepciones, la revisión preparada no se entera. Deja que los errores suban.",
           "concepto": "fallos"
         }
-      ]
+      ],
+      "nombres": {
+        "opcion": {
+          "origen": "Si guardas la primera opción en una variable, créala antes de usarla.",
+          "pista": "Primero opcion = respuesta[\"choices\"][0]; después, el diccionario que devuelves."
+        }
+      }
     }
   }
 }
