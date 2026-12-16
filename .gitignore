@@ -1,0 +1,28 @@
+# Credenciales: nunca en Git. .env.example (sin valores) sí se sube.
+.env
+.env.*
+!.env.example
+
+# Tus resultados, el código de conexión del servidor local y los eventos de cada corrida: locales
+.origami/
+
+# Copias de seguridad de recuperar y reiniciar
+.respaldos/
+
+# Entornos virtuales (opcionales)
+.venv/
+venv/
+env/
+
+# Python
+__pycache__/
+*.pyc
+
+# Registros
+*.log
+
+# Editores y sistema
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
