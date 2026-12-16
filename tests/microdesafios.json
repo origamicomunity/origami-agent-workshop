@@ -1,0 +1,150 @@
+{
+  "version": 2,
+  "nota": "Mapa de microdesafíos: qué prueba demuestra cada parte. Lo usa comprobar.py y lo vigila visualizer/tests/test_curso.py. Evidencia: falla con la región vacía o con valores escritos a mano, y pasa con la solución aunque las otras regiones sigan pendientes (D-96). Contexto: protege lo ya dado y debe seguir en verde. concepto: la sección de la lección que conviene repasar si falla.",
+  "conceptos": {
+    "api": "Aprende 1 · El modelo vive en otra computadora",
+    "peticion": "Aprende 2 · Petición y respuesta",
+    "json": "Aprende 3 · JSON, el formato del intercambio",
+    "payload": "Aprende 4 · El payload: model y messages",
+    "respuesta": "Aprende 5 · La respuesta: message, finish_reason y usage",
+    "fallos": "Aprende 6 · Cuando algo falla"
+  },
+  "etapas": {
+    "1": {
+      "id": "W01",
+      "titulo": "Comunicarse con un proveedor de IA sin SDK",
+      "checkpoint": "w01",
+      "retos": [
+        "1.1",
+        "1.2",
+        "1.3"
+      ]
+    }
+  },
+  "retos": {
+    "1.1": {
+      "etapa": "W01",
+      "titulo": "Arma el payload",
+      "archivo": "provider.py",
+      "funcion": "construir_payload",
+      "region": "W01",
+      "requiere": [],
+      "evidencia": [
+        {
+          "prueba": "test_w01_provider.TestPayload.test_payload_tiene_model_y_messages",
+          "que": "El payload lleva \"model\" (el modelo configurado) y \"messages\" (la lista que recibe la función)",
+          "si_falla": "Crea payload como un diccionario con dos claves en inglés: \"model\" con cfg[\"modelo\"] y \"messages\" con la lista messages. No escribas el nombre del modelo a mano: la prueba cambia el modelo configurado.",
+          "concepto": "payload"
+        },
+        {
+          "prueba": "test_w01_provider.TestPayload.test_sin_herramientas_no_declara_tools",
+          "que": "Sin herramientas, el payload no declara \"tools\"",
+          "si_falla": "En tu región solo van \"model\" y \"messages\". Las herramientas tienen su propio lugar debajo de tu región y son de W03.",
+          "concepto": "payload"
+        }
+      ],
+      "contexto": []
+    },
+    "1.2": {
+      "etapa": "W01",
+      "titulo": "Envía la petición",
+      "archivo": "provider.py",
+      "funcion": "enviar",
+      "region": "W01",
+      "requiere": [],
+      "evidencia": [
+        {
+          "prueba": "test_w01_provider.TestEnvio.test_abre_la_solicitud_preparada_con_timeout",
+          "que": "La petición preparada sale hacia el proveedor con su tiempo máximo (timeout=TIMEOUT_S)",
+          "si_falla": "Abre la solicitud que ya está preparada con urllib.request.urlopen(solicitud, timeout=TIMEOUT_S). Usa la constante: la prueba le cambia el valor.",
+          "concepto": "peticion"
+        },
+        {
+          "prueba": "test_w01_provider.TestEnvio.test_lee_como_maximo_max_bytes_mas_uno",
+          "que": "Se leen como máximo MAX_BYTES + 1 bytes y quedan en cuerpo",
+          "si_falla": "Dentro del with, guarda en cuerpo lo que lees con respuesta.read(MAX_BYTES + 1). Con read() sin número, una respuesta enorme se leería entera.",
+          "concepto": "fallos"
+        },
+        {
+          "prueba": "test_w01_provider.TestEnvio.test_respuesta_demasiado_grande",
+          "que": "Una respuesta más grande que MAX_BYTES se rechaza",
+          "si_falla": "Deja los bytes en la variable cuerpo: la revisión del tamaño ya está preparada después de tu región.",
+          "concepto": "fallos"
+        },
+        {
+          "prueba": "test_w01_provider.TestEnvio.test_json_invalido",
+          "que": "Un cuerpo que no es JSON se informa como json_invalido",
+          "si_falla": "Tu región solo deja los bytes en cuerpo. Convertirlos a JSON ya está preparado después de tu región.",
+          "concepto": "json"
+        },
+        {
+          "prueba": "test_w01_provider.TestEnvio.test_timeout",
+          "que": "Si el proveedor no responde a tiempo, se informa timeout",
+          "si_falla": "Deja tu código dentro del try que ya existe y no atrapes excepciones tú: el try preparado las traduce.",
+          "concepto": "fallos"
+        },
+        {
+          "prueba": "test_w01_provider.TestEnvio.test_sin_conexion",
+          "que": "Sin conexión, se informa un error de red, no una respuesta",
+          "si_falla": "Usa urllib.request.urlopen dentro del try: el manejo de errores de red ya está preparado.",
+          "concepto": "fallos"
+        },
+        {
+          "prueba": "test_w01_provider.TestEnvio.test_http_401",
+          "que": "Un 401 (clave rechazada) se informa como fallo de la API",
+          "si_falla": "No atrapes urllib.error.HTTPError en tu región: el except preparado lo convierte en ErrorProveedor.",
+          "concepto": "fallos"
+        },
+        {
+          "prueba": "test_w01_provider.TestEnvio.test_http_429_y_5xx",
+          "que": "429, 502 y 503 se informan con su código HTTP",
+          "si_falla": "No atrapes urllib.error.HTTPError en tu región: el except preparado lo convierte en ErrorProveedor.",
+          "concepto": "fallos"
+        },
+        {
+          "prueba": "test_w01_provider.TestEnvio.test_error_dentro_de_un_200",
+          "que": "Un error dentro de una respuesta 200 no se toma como respuesta del modelo",
+          "si_falla": "enviar() debe devolver el cuerpo tal como llegó: request() revisa si trae un error antes de leerlo.",
+          "concepto": "fallos"
+        }
+      ],
+      "contexto": []
+    },
+    "1.3": {
+      "etapa": "W01",
+      "titulo": "Extrae la respuesta",
+      "archivo": "provider.py",
+      "funcion": "extraer",
+      "region": "W01",
+      "requiere": [],
+      "evidencia": [
+        {
+          "prueba": "test_w01_provider.TestExtraccion.test_extraer_mensaje_finish_reason_y_usage",
+          "que": "Se extraen el mensaje completo, finish_reason y usage, de cualquier respuesta",
+          "si_falla": "Toma message y finish_reason de respuesta[\"choices\"][0]; usage está fuera de choices. Lee los valores de la respuesta: la prueba usa dos respuestas distintas.",
+          "concepto": "respuesta"
+        },
+        {
+          "prueba": "test_w01_provider.TestExtraccion.test_usage_puede_faltar",
+          "que": "Si la respuesta no trae usage, extraer no falla",
+          "si_falla": "Lee usage con respuesta.get(\"usage\"): algunas respuestas no lo traen.",
+          "concepto": "respuesta"
+        },
+        {
+          "prueba": "test_w01_provider.TestExtraccion.test_request_entrega_lo_que_extrae",
+          "que": "request() entrega al agente lo que extrae tu extraer()",
+          "si_falla": "Devuelve un diccionario con las claves \"message\", \"finish_reason\" y \"usage\". \"message\" es el mensaje completo, no solo su texto.",
+          "concepto": "respuesta"
+        }
+      ],
+      "contexto": [
+        {
+          "prueba": "test_w01_provider.TestExtraccion.test_respuesta_incompleta",
+          "que": "Una respuesta sin choices[0].message se informa como incompleta",
+          "si_falla": "Si extraer atrapa excepciones, la revisión preparada no se entera. Deja que los errores suban.",
+          "concepto": "fallos"
+        }
+      ]
+    }
+  }
+}
