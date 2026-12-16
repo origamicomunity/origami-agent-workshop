@@ -1,0 +1,6 @@
+[
+  {"id": "T01", "nombre": "Python", "modalidad": "virtual", "nivel": "inicial", "precio_mxn": 180, "cupos": 5},
+  {"id": "T02", "nombre": "Agentes", "modalidad": "virtual", "nivel": "inicial", "precio_mxn": 300, "cupos": 6},
+  {"id": "T03", "nombre": "Datos", "modalidad": "presencial", "nivel": "inicial", "precio_mxn": 100, "cupos": 8},
+  {"id": "T04", "nombre": "Web", "modalidad": "virtual", "nivel": "inicial", "precio_mxn": 100, "cupos": 1}
+]
