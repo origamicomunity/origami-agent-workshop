@@ -1,0 +1,23 @@
+{
+  "descripcion": "Respuestas HTTP 200 que NO son un final válido: el texto se cortó por el límite de tokens (length), el proveedor lo bloqueó (content_filter) o la generación se interrumpió (error). SIMULADAS.",
+  "casos": {
+    "truncada": {
+      "finish_reason": "length",
+      "native_finish_reason": "length",
+      "content_con_herramientas": "{\"id\": \"T0",
+      "content_sin_herramientas": "[Respuesta simulada] No tengo acceso al catálogo de talleres de Ori"
+    },
+    "filtro_contenido": {
+      "finish_reason": "content_filter",
+      "native_finish_reason": "content_filter",
+      "content_con_herramientas": "",
+      "content_sin_herramientas": ""
+    },
+    "generacion_interrumpida": {
+      "finish_reason": "error",
+      "native_finish_reason": "error",
+      "content_con_herramientas": "{\"id\": \"T01\", \"to",
+      "content_sin_herramientas": "[Respuesta simulada] No tengo acceso al cat"
+    }
+  }
+}

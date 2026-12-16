@@ -1,0 +1,28 @@
+{
+  "descripcion": "Respuesta HTTP 200 de texto con finish_reason «stop», con la forma de OpenRouter (Chat Completions). Plantilla del simulador. SIMULADA: no la produjo ningún modelo.",
+  "status": 200,
+  "body": {
+    "id": "gen-sim-000",
+    "object": "chat.completion",
+    "created": 0,
+    "model": "modelo-simulado",
+    "provider": "Simulador local",
+    "choices": [
+      {
+        "index": 0,
+        "finish_reason": "stop",
+        "native_finish_reason": "stop",
+        "message": {
+          "role": "assistant",
+          "content": "[Respuesta simulada] No tengo acceso al catálogo de talleres de Origami, así que no puedo confirmar cuál cumple esas condiciones ni su precio."
+        }
+      }
+    ],
+    "usage": {
+      "prompt_tokens": 0,
+      "completion_tokens": 0,
+      "total_tokens": 0,
+      "cost": 0
+    }
+  }
+}

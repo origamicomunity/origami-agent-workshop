@@ -1,0 +1,38 @@
+{
+  "descripcion": "Respuesta HTTP 200 en la que el modelo solicita una herramienta (finish_reason «tool_calls»). Plantilla del simulador y fixture ETIQUETADA de W03 si un modelo real no pide herramientas. SIMULADA: no la produjo ningún modelo.",
+  "status": 200,
+  "body": {
+    "id": "gen-sim-000",
+    "object": "chat.completion",
+    "created": 0,
+    "model": "modelo-simulado",
+    "provider": "Simulador local",
+    "choices": [
+      {
+        "index": 0,
+        "finish_reason": "tool_calls",
+        "native_finish_reason": "tool_calls",
+        "message": {
+          "role": "assistant",
+          "content": null,
+          "tool_calls": [
+            {
+              "id": "call_sim_001",
+              "type": "function",
+              "function": {
+                "name": "buscar_talleres",
+                "arguments": "{\"modalidad\": \"virtual\", \"nivel\": \"inicial\", \"personas\": 2}"
+              }
+            }
+          ]
+        }
+      }
+    ],
+    "usage": {
+      "prompt_tokens": 0,
+      "completion_tokens": 0,
+      "total_tokens": 0,
+      "cost": 0
+    }
+  }
+}

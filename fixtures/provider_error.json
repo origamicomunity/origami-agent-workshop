@@ -1,0 +1,75 @@
+{
+  "descripcion": "Errores de la API con el cuerpo que documenta OpenRouter: {\"error\": {\"code\", \"message\"}}. Cada caso es un escenario del simulador. Ninguno es una respuesta del modelo.",
+  "casos": {
+    "error_401": {
+      "status": 401,
+      "body": {
+        "error": {
+          "code": 401,
+          "message": "No auth credentials found (simulado)"
+        }
+      }
+    },
+    "error_402": {
+      "status": 402,
+      "body": {
+        "error": {
+          "code": 402,
+          "message": "Insufficient credits (simulado)"
+        }
+      }
+    },
+    "error_429": {
+      "status": 429,
+      "body": {
+        "error": {
+          "code": 429,
+          "message": "Rate limit exceeded (simulado)"
+        }
+      }
+    },
+    "error_502": {
+      "status": 502,
+      "body": {
+        "error": {
+          "code": 502,
+          "message": "Model is down or returned an invalid response (simulado)"
+        }
+      }
+    },
+    "error_503": {
+      "status": 503,
+      "body": {
+        "error": {
+          "code": 503,
+          "message": "No available provider meets your routing requirements (simulado)"
+        }
+      }
+    },
+    "error_en_200": {
+      "status": 200,
+      "body": {
+        "error": {
+          "code": 502,
+          "message": "Upstream error (simulado)"
+        }
+      }
+    },
+    "json_invalido": {
+      "status": 200,
+      "body_texto": "{esto no es json"
+    },
+    "incompleta": {
+      "status": 200,
+      "body": {
+        "id": "gen-sim-000",
+        "object": "chat.completion",
+        "model": "modelo-simulado",
+        "provider": "Simulador local"
+      }
+    },
+    "timeout": {
+      "tipo": "timeout"
+    }
+  }
+}
