@@ -117,6 +117,7 @@ Elige un evento para ver qué componente actuó, qué función de tu código lo 
 | `python comprobar.py 1.1` (`1.2`, `1.3`) | Comprueba un microdesafío con tu código |
 | `python comprobar.py 1` | Los tres microdesafíos de W01, en orden |
 | `python comprobar.py ver 1` | Ejecuta al agente de W01 en modo simulado; Enter libera cada pausa |
+| `python comprobar.py extra 1` | Ejercicio opcional del Cierre: `normalizar()` en `otro_proveedor.py`. No cuenta para tu progreso |
 | `python comprobar.py estado` | Tu progreso, en la terminal |
 | `python comprobar.py recuperar 1` | Reemplaza tu código con la solución de W01 (checkpoint), con respaldo |
 | `python comprobar.py reiniciar` | Empiezas W01 de nuevo: regiones pendientes y progreso borrado, con respaldo |

@@ -168,5 +168,53 @@
         }
       }
     }
+  },
+  "extras": {
+    "1": {
+      "titulo": "Lee la respuesta de otro proveedor",
+      "archivo": "otro_proveedor.py",
+      "funcion": "normalizar",
+      "region": "W01",
+      "requiere": [],
+      "opcional": true,
+      "evidencia": [
+        {
+          "prueba": "test_extra_otro_proveedor.TestNormalizar.test_mensaje_motivo_y_uso",
+          "que": "Se traducen el mensaje, el motivo y el uso, de cualquier respuesta",
+          "si_falla": "\"message\" es un diccionario nuevo: {\"role\": \"assistant\", \"content\": texto_de(respuesta[\"content\"])}. El motivo sale de MOTIVOS y usage de respuesta.get(\"usage\").",
+          "concepto": "respuesta"
+        },
+        {
+          "prueba": "test_extra_otro_proveedor.TestNormalizar.test_cortada_se_traduce_a_length",
+          "que": "Una respuesta cortada (max_tokens) llega como length",
+          "si_falla": "Traduce respuesta[\"stop_reason\"] con MOTIVOS: infra.py reconoce una respuesta cortada por \"length\", no por \"max_tokens\".",
+          "concepto": "respuesta"
+        },
+        {
+          "prueba": "test_extra_otro_proveedor.TestNormalizar.test_usage_puede_faltar",
+          "que": "Si la respuesta no trae usage, normalizar no falla",
+          "si_falla": "Lee usage con respuesta.get(\"usage\"): algunas respuestas no lo traen.",
+          "concepto": "respuesta"
+        },
+        {
+          "prueba": "test_extra_otro_proveedor.TestNormalizar.test_el_texto_no_siempre_esta_en_el_primer_bloque",
+          "que": "El texto sale de los bloques de texto, aunque el primero no lo sea",
+          "si_falla": "Para \"content\" usa texto_de(respuesta[\"content\"]): content es una lista de bloques y el primero puede no ser de texto.",
+          "concepto": "respuesta"
+        },
+        {
+          "prueba": "test_extra_otro_proveedor.TestNormalizar.test_un_motivo_sin_traduccion_no_pasa_en_silencio",
+          "que": "Un motivo que no sabes traducir falla en vez de pasar",
+          "si_falla": "Busca el motivo con corchetes: MOTIVOS[respuesta[\"stop_reason\"]]. Con .get(motivo, motivo), un \"tool_use\" pasaría sin traducir.",
+          "concepto": "respuesta"
+        }
+      ],
+      "nombres": {
+        "motivo": {
+          "origen": "Si guardas el motivo traducido en una variable, créala antes de usarla.",
+          "pista": "Crea motivo con MOTIVOS[respuesta[\"stop_reason\"]] antes del return."
+        }
+      }
+    }
   }
 }

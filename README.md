@@ -55,6 +55,7 @@ Para tus comandos, abre **otra** terminal en la misma carpeta (en VS Code: Termi
 | `python comprobar.py 1` | Comprueba los tres microdesafíos de W01, en orden |
 | `python comprobar.py ver 1` | Ejecuta el agente de W01 en modo simulado; Enter libera cada pausa |
 | `python comprobar.py ver 1 --continuo` | La misma corrida, sin pausas |
+| `python comprobar.py extra 1` | Ejercicio opcional del Cierre: `normalizar()` en `otro_proveedor.py`. No cuenta para tu progreso |
 | `python comprobar.py estado` | Muestra tu progreso |
 | `python comprobar.py recuperar 1` | Copia la solución de W01 sobre tu código (guarda antes una copia en `.respaldos/`) |
 | `python comprobar.py reiniciar` | Vuelve a empezar desde cero (guarda antes una copia en `.respaldos/`) |
@@ -68,6 +69,7 @@ En W01 trabajas en un solo archivo: **`provider.py`**. Las regiones que completa
 |---|---|
 | `provider.py` | La petición al proveedor del modelo. **Aquí trabajas en W01** |
 | `agent.py` | El agente: el ciclo que conecta todo. Sus TODO son de etapas siguientes |
+| `otro_proveedor.py` | Ejercicio opcional del Cierre: leer la respuesta de otro proveedor. No cuenta para tu progreso |
 | `tools.py`, `verify.py`, `catalog.json` | La herramienta que ejecuta Python, el verificador y los datos del caso |
 | `infra.py`, `simulador.py` | Infraestructura preparada: configuración, eventos y el proveedor simulado |
 | `comprobar.py` | La herramienta de la terminal: comprueba, ejecuta y guarda resultados en `.origami/` |

@@ -8,6 +8,7 @@ Uso (desde la carpeta del repositorio; si `python` no existe, usa `python3` o `p
   python comprobar.py 1                  Comprueba los microdesafíos de W01, en orden
   python comprobar.py ver 1              Ejecuta el agente de W01 en modo simulado; Enter libera cada pausa
   python comprobar.py ver 1 --continuo   La misma corrida, sin pausas
+  python comprobar.py extra 1            Comprueba el ejercicio extra de W01 (opcional, no cuenta para el progreso)
   python comprobar.py recuperar 1        Copia el checkpoint de W01 sobre tu código, con respaldo
   python comprobar.py estado             Muestra tu progreso
   python comprobar.py reiniciar          Vuelve a empezar: regiones TODO pendientes y sin progreso, con respaldo
@@ -15,7 +16,8 @@ Uso (desde la carpeta del repositorio; si `python` no existe, usa `python3` o `p
 Qué hace y qué no:
 - Ejecuta tu código, igual que python agent.py: con tus permisos, sin aislamiento.
 - Nunca lee .env ni usa claves. Al ejecutar tu código quita API_KEY del entorno: todo es modo simulado.
-- Solo escribe en .origami/. Con `recuperar` y `reiniciar` escribe además agent.py, provider.py y .respaldos/.
+- Solo escribe en .origami/. Con `recuperar` escribe además agent.py, provider.py y .respaldos/; `reiniciar`,
+  también otro_proveedor.py.
 - La página de la plataforma lee .origami/ a través del servidor local (visualizer/server.py): nunca ejecuta nada.
 
 Códigos de salida: 0 superado o terminado · 1 no superado o entorno con fallas · 2 argumentos inválidos
@@ -52,6 +54,7 @@ PUERTO_SERVIDOR = 8765
 REQUERIDOS = (
     "agent.py", "provider.py", "infra.py", "simulador.py", "tools.py", "verify.py", "catalog.json", "comprobar.py",
     "plataforma.json", "visualizer/server.py", "tests/microdesafios.json", "tests/apoyo.py", "tests/test_w01_provider.py",
+    "otro_proveedor.py", "tests/test_extra_otro_proveedor.py",
     "fixtures/provider_success.json", "fixtures/provider_tool_call.json", "fixtures/provider_error.json",
     "fixtures/provider_limit.json",
 )
@@ -60,6 +63,8 @@ RE_ORIGEN = re.compile(r"^(https://[a-z0-9]([a-z0-9-]*[a-z0-9])?(\.[a-z0-9]([a-z
                        r"|http://(localhost|127\.0\.0\.1)(:\d{1,5})?)$")
 MAPA = RAIZ / "tests" / "microdesafios.json"
 ARCHIVOS_TODO = ("agent.py", "provider.py")
+# El ejercicio extra de W01 (opcional, D-136): otro archivo con su propia región. No cuenta para el progreso.
+ARCHIVOS_EXTRA = ("otro_proveedor.py",)
 # Las soluciones de cada etapa (D-115). En el repositorio de facilitación son la carpeta checkpoints/; en el de la
 # alumna van empaquetadas en checkpoints.dat (zlib + base64) para que no se vean al abrir o buscar en el editor.
 # No es un secreto: quien quiera puede decodificarlo. Evita ver la respuesta por accidente.
@@ -195,6 +200,8 @@ def leer_resultados():
     datos = leer_json(RESULTADOS) or {}
     if not isinstance(datos.get("retos"), dict):
         datos["retos"] = {}
+    if not isinstance(datos.get("extras"), dict):
+        datos["extras"] = {}
     datos.setdefault("version", 1)
     return datos
 
@@ -323,8 +330,8 @@ def estado_region(reto):
     return ("sin_empezar" if sin_empezar(region) else "modificada"), region
 
 
-def errores_de_sintaxis():
-    for archivo in ARCHIVOS_TODO:
+def errores_de_sintaxis(archivos=ARCHIVOS_TODO):
+    for archivo in archivos:
         texto = (RAIZ / archivo).read_text(encoding="utf-8")
         try:
             ast.parse(texto, archivo)
@@ -341,7 +348,7 @@ def _ejecutar_pruebas_interno(salida, ids):
 
     sys.path[:0] = [str(RAIZ / "tests"), str(RAIZ)]
     os.chdir(str(RAIZ))
-    propios = {str(RAIZ / a) for a in ARCHIVOS_TODO}
+    propios = {str(RAIZ / a) for a in ARCHIVOS_TODO + ARCHIVOS_EXTRA}
 
     def donde(tb):
         marcos = [m for m in traceback.extract_tb(tb) if m.filename in propios]
@@ -498,11 +505,13 @@ def comparar_con_anterior(anterior, filas):
     return antes, cambios
 
 
-def comprobar_reto(clave, mapa, resultados, silencioso=False, por_recuperacion=False):
-    """Comprueba un microdesafío. Devuelve (código de salida, resumen)."""
-    reto = mapa["retos"][clave]
-    nombre = "{}.{}".format(reto["etapa"], clave.split(".")[1])
-    previo = resultados["retos"].get(clave) or {}
+def comprobar_reto(clave, mapa, resultados, silencioso=False, por_recuperacion=False, extra=False):
+    """Comprueba un microdesafío (o, con extra=True, un ejercicio extra). Devuelve (código de salida, resumen)."""
+    reto = mapa["extras"][clave] if extra else mapa["retos"][clave]
+    nombre = "Extra {}".format(clave) if extra else "{}.{}".format(reto["etapa"], clave.split(".")[1])
+    comando = "python comprobar.py extra {}".format(clave) if extra else "python comprobar.py {}".format(clave)
+    destino = resultados.setdefault("extras", {}) if extra else resultados["retos"]
+    previo = destino.get(clave) or {}
     registro = dict(previo)
     registro.update({"reto": clave, "titulo": reto["titulo"]})
     salida_texto = []
@@ -514,7 +523,7 @@ def comprobar_reto(clave, mapa, resultados, silencioso=False, por_recuperacion=F
     decir()
     decir(negrita("{} · {}".format(nombre, reto["titulo"])))
 
-    sintaxis = errores_de_sintaxis()
+    sintaxis = errores_de_sintaxis((reto["archivo"],) if extra else ARCHIVOS_TODO)
     estado, region = estado_region(reto)
     if sintaxis:
         decir(rojo("{} Tu archivo {} no es Python válido todavía.".format(T.mal, sintaxis["archivo"])))
@@ -530,7 +539,7 @@ def comprobar_reto(clave, mapa, resultados, silencioso=False, por_recuperacion=F
                 registro["fallos_seguidos"] = previo.get("fallos_seguidos", 0) + 1
                 registro["huella"] = h
         registro["estado"] = "en_curso" if region is not None and not sin_empezar(region) else registro.get("estado", "sin_empezar")
-        resultados["retos"][clave] = registro
+        destino[clave] = registro
         return 1, registro
 
     if estado == "sin_marcas":
@@ -538,7 +547,7 @@ def comprobar_reto(clave, mapa, resultados, silencioso=False, por_recuperacion=F
         decir("   Las marcas «# >>> TODO {0}» y «# <<< TODO {0}» sirven para ubicar tu parte: no las borres.".format(reto["region"]))
         decir("   Si las borraste, vuelve a escribirlas: el visor de la página muestra dónde van.")
         registro["ultimo"] = {"fecha": ahora(), "ok": False, "sin_marcas": True, "pruebas": []}
-        resultados["retos"][clave] = registro
+        destino[clave] = registro
         return 4, registro
 
     lineas_region = "{} · {}() · tu región entre las líneas {} y {}".format(
@@ -560,10 +569,10 @@ def comprobar_reto(clave, mapa, resultados, silencioso=False, por_recuperacion=F
         decir(amarillo("{} Todavía no empezaste esta región.".format(T.pausa)))
         decir("   Abre {} en tu editor, busca «# >>> TODO {}» dentro de {}() y".format(reto["archivo"], reto["region"], reto["funcion"]))
         decir("   reemplaza la línea raise NotImplementedError(...) por tu código. Guarda y vuelve a ejecutar:")
-        decir("   python comprobar.py {}".format(clave))
+        decir("   " + comando)
         registro.setdefault("intentos", 0)
         registro["estado"] = "sin_empezar"
-        resultados["retos"][clave] = registro
+        destino[clave] = registro
         return 4, registro
 
     evidencia = reto["evidencia"]
@@ -669,7 +678,7 @@ def comprobar_reto(clave, mapa, resultados, silencioso=False, por_recuperacion=F
         registro["ultimo"].update({"antes": antes, "cambios": cambios})
     if superado and not previo.get("superado_en"):
         registro["superado_en"] = ahora()
-    resultados["retos"][clave] = registro
+    destino[clave] = registro
 
     decir()
     if superado:
@@ -691,7 +700,7 @@ def comprobar_reto(clave, mapa, resultados, silencioso=False, por_recuperacion=F
             decir(gris("   Es el mismo código que tu intento anterior: no cuenta como intento nuevo."))
         if registro.get("intentos", 0) >= 1:
             decir(gris("   Intento {}. En la página ya puedes ver la solución de esta región.".format(registro["intentos"])))
-        if registro.get("fallos_seguidos", 0) >= 2:
+        if registro.get("fallos_seguidos", 0) >= 2 and not extra:
             decir(amarillo("   Si quieres más apoyo, en la página puedes pasar a la ruta «Con huecos»."))
     return (0 if superado else 1), registro
 
@@ -737,6 +746,33 @@ def cmd_comprobar(objetivo):
     elif codigo == 1:
         print("Corrige, guarda y vuelve a ejecutar:  python comprobar.py {}".format(clave))
     print(gris("Tu progreso está en la página: se actualiza sola."))
+    return codigo
+
+
+def cmd_extra(numero):
+    """El ejercicio extra N (opcional): se comprueba igual que un microdesafío, pero no cuenta para el progreso."""
+    mapa = cargar_mapa()
+    clave = str(numero)
+    extras = mapa.get("extras") or {}
+    if clave not in extras:
+        print("No existe el ejercicio extra {}. {}".format(clave, "Los que hay: " + ", ".join(sorted(extras)) + "."
+                                                            if extras else "Esta versión de ORIGAMI no tiene ejercicios extra."))
+        return 2
+    resultados = leer_resultados()
+    codigo = 0
+    objetivo = "extra-{}".format(clave)
+    inicio_actividad = empezar_actividad("comprobar", objetivo)
+    try:
+        codigo, _ = comprobar_reto(clave, mapa, resultados, extra=True)
+        guardar_resultados(resultados)
+    finally:
+        terminar_actividad("comprobar", objetivo, codigo, inicio_actividad)
+    print()
+    if codigo == 0:
+        print("Es un ejercicio opcional: no cambia tu progreso de W01.")
+    elif codigo == 1:
+        print("Corrige, guarda y vuelve a ejecutar:  python comprobar.py extra {}".format(clave))
+    print(gris("Tu resultado está en la página, en el cierre de W01: se actualiza solo."))
     return codigo
 
 
@@ -869,6 +905,9 @@ def empaquetar_checkpoints(carpeta):
     """El texto de checkpoints.dat a partir de la carpeta checkpoints/ (lo usa el generador de la copia)."""
     datos = {etapa: {a: (Path(carpeta) / etapa / a).read_text(encoding="utf-8") for a in ARCHIVOS_TODO}
              for etapa in ETAPAS_CHECKPOINT}
+    extra = Path(carpeta) / "extra"
+    if extra.is_dir():
+        datos["extra"] = {a: (extra / a).read_text(encoding="utf-8") for a in ARCHIVOS_EXTRA if (extra / a).is_file()}
     crudo = json.dumps(datos, ensure_ascii=False, sort_keys=True).encode("utf-8")
     cuerpo = base64.b64encode(zlib.compress(crudo, 9)).decode("ascii")
     return CABECERA_PAQUETE + "\n".join(cuerpo[i:i + 76] for i in range(0, len(cuerpo), 76)) + "\n"
@@ -887,6 +926,13 @@ def leer_checkpoints(raiz=RAIZ):
                 if ruta.is_symlink() or not ruta.is_file() or ruta.stat().st_size > TOPE_PAQUETE:
                     raise ValueError("checkpoints/{}/{} falta o no es un archivo normal".format(etapa, archivo))
                 datos[etapa][archivo] = ruta.read_text(encoding="utf-8")
+        extra = carpeta / "extra"
+        if extra.is_dir() and not extra.is_symlink():
+            datos["extra"] = {}
+            for archivo in ARCHIVOS_EXTRA:
+                ruta = extra / archivo
+                if ruta.is_file() and not ruta.is_symlink() and ruta.stat().st_size <= TOPE_PAQUETE:
+                    datos["extra"][archivo] = ruta.read_text(encoding="utf-8")
         return datos
     paquete = raiz / PAQUETE_CHECKPOINTS
     if paquete.is_symlink() or not paquete.is_file():
@@ -915,6 +961,16 @@ def leer_checkpoint(etapa, archivo, raiz=RAIZ):
     if etapa not in ETAPAS_CHECKPOINT or archivo not in ARCHIVOS_TODO:
         raise ValueError("Checkpoint no permitido: {}/{}".format(etapa, archivo))
     return leer_checkpoints(raiz)[etapa][archivo]
+
+
+def leer_solucion_extra(archivo, raiz=RAIZ):
+    """La solución del ejercicio extra (otro_proveedor.py). Lanza ValueError si no está."""
+    if archivo not in ARCHIVOS_EXTRA:
+        raise ValueError("Archivo extra no permitido: {}".format(archivo))
+    texto = (leer_checkpoints(raiz).get("extra") or {}).get(archivo)
+    if not isinstance(texto, str):
+        raise ValueError("No está la solución del ejercicio extra")
+    return texto
 
 
 # --- Recuperar un checkpoint ---------------------------------------------------------------
@@ -990,7 +1046,8 @@ def esqueleto(texto, archivo):
 def cmd_reiniciar(sin_preguntar=False):
     """Vuelve a empezar: deja las regiones TODO pendientes y borra el progreso local. Guarda una copia antes."""
     nuevos = {}
-    for archivo in ARCHIVOS_TODO:
+    archivos = ARCHIVOS_TODO + tuple(a for a in ARCHIVOS_EXTRA if (RAIZ / a).is_file())
+    for archivo in archivos:
         try:
             nuevos[archivo] = esqueleto((RAIZ / archivo).read_text(encoding="utf-8"), archivo)
         except (ValueError, SyntaxError) as e:
@@ -999,7 +1056,7 @@ def cmd_reiniciar(sin_preguntar=False):
             return 1
     respaldo = RAIZ / ".respaldos" / datetime.now().strftime("%Y%m%d-%H%M%S")
     print(negrita("Reiniciar · volver a empezar desde cero"))
-    print("Todas las regiones TODO de agent.py y provider.py vuelven a tener raise NotImplementedError,")
+    print("Todas las regiones TODO de {} vuelven a tener raise NotImplementedError,".format(" y ".join([", ".join(archivos[:-1]), archivos[-1]])))
     print("y se borra tu progreso local (.origami/: comprobaciones y corridas del agente).")
     print("Antes se guarda una copia de tu código en {}/.".format(respaldo.relative_to(RAIZ).as_posix()))
     if not sin_preguntar:
@@ -1014,7 +1071,7 @@ def cmd_reiniciar(sin_preguntar=False):
         time.sleep(1)
         respaldo = RAIZ / ".respaldos" / datetime.now().strftime("%Y%m%d-%H%M%S")
     respaldo.mkdir(parents=True)
-    for archivo in ARCHIVOS_TODO:
+    for archivo in archivos:
         shutil.copy2(RAIZ / archivo, respaldo / archivo)
     for archivo, texto in nuevos.items():
         (RAIZ / archivo).write_text(texto, encoding="utf-8")
@@ -1292,6 +1349,12 @@ def cmd_estado():
             marca = verde(T.ok) if estado in ("superado", "al_dia_por_checkpoint") else gris(T.punto)
             print("    {} {}.{} {} · {} · intentos: {}".format(marca, datos["id"], clave.split(".")[1],
                                                          mapa["retos"][clave]["titulo"], ETIQUETA[estado], r.get("intentos", 0)))
+    for clave, extra in (mapa.get("extras") or {}).items():
+        r = resultados["extras"].get(clave) or {}
+        estado = r.get("estado") or "sin_empezar"
+        marca = verde(T.ok) if estado == "superado" else gris(T.punto)
+        print("  {} Extra {} {} · opcional · {} · intentos: {}".format(marca, clave, extra["titulo"],
+                                                                      ETIQUETA.get(estado, estado), r.get("intentos", 0)))
     return 0
 
 
@@ -1310,10 +1373,12 @@ def main(argv=None):
     parser = argparse.ArgumentParser(prog="comprobar.py", description="ORIGAMI · comprobar tu código y observar al agente.",
                                      formatter_class=argparse.RawDescriptionHelpFormatter,
                                      epilog="Ejemplos:\n  python comprobar.py entorno\n  python comprobar.py 1.1\n"
-                                            "  python comprobar.py ver 1\n  python comprobar.py recuperar 1\n"
+                                            "  python comprobar.py ver 1\n  python comprobar.py extra 1\n"
+                                            "  python comprobar.py recuperar 1\n"
                                             "  python comprobar.py estado\n  python comprobar.py reiniciar")
-    parser.add_argument("orden", help="entorno · N.M o N · ver · recuperar · estado · reiniciar")
-    parser.add_argument("etapa", nargs="?", type=int, choices=range(1, 7), metavar="N", help="Etapa (1–6) para ver y recuperar.")
+    parser.add_argument("orden", help="entorno · N.M o N · ver · extra · recuperar · estado · reiniciar")
+    parser.add_argument("etapa", nargs="?", type=int, choices=range(1, 7), metavar="N",
+                        help="Etapa (1–6) para ver y recuperar; número del ejercicio para extra.")
     parser.add_argument("--continuo", action="store_true", help="ver: sin pausas.")
     parser.add_argument("--escenario", default="normal", help="ver: escenario del simulador.")
     parser.add_argument("--presupuesto", type=int, default=500, help="ver: MXN, de 1 a 10000.")
@@ -1335,6 +1400,10 @@ def main(argv=None):
         if args.etapa is not None:
             parser.error("reiniciar no lleva etapa: python comprobar.py reiniciar")
         return cmd_reiniciar(args.si)
+    if args.orden == "extra":
+        if args.etapa is None:
+            parser.error("indica el ejercicio, por ejemplo: python comprobar.py extra 1")
+        return cmd_extra(args.etapa)
     if args.orden in ("ver", "recuperar"):
         if args.etapa is None:
             parser.error("indica la etapa, por ejemplo: python comprobar.py {} 1".format(args.orden))
@@ -1343,7 +1412,7 @@ def main(argv=None):
         if args.etapa is not None:
             parser.error("para comprobar, escribe solo el microdesafío: python comprobar.py 1.1")
         return cmd_comprobar(args.orden)
-    parser.error("no conozco «{}». Usa entorno, un microdesafío como 1.1, ver N, recuperar N, estado o reiniciar.".format(args.orden))
+    parser.error("no conozco «{}». Usa entorno, un microdesafío como 1.1, ver N, extra N, recuperar N, estado o reiniciar.".format(args.orden))
 
 
 if __name__ == "__main__":
