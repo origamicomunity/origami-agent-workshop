@@ -49,10 +49,12 @@ Sesion = facilitacion.Sesion if facilitacion else None
 # La lección vive en la plataforma (repositorio origami-agent-playground). Aquí solo hay datos de lectura.
 ESTATICOS = dict(facilitacion.ESTATICOS) if facilitacion else {}
 ARCHIVOS_TODO = ("agent.py", "provider.py")
+ARCHIVOS_EXTRA = comprobar.ARCHIVOS_EXTRA  # El ejercicio extra de W01 (opcional, D-136).
 VERSION_API = 1  # Contrato con la plataforma: si cambia de forma incompatible, sube este número.
 RE_TOKEN = re.compile(r"^[0-9a-f]{32}$")
 RE_CORRIDA = comprobar.RE_CORRIDA
 RE_RETO = re.compile(r"^[1-6]\.[1-9]$")
+RE_EXTRA = re.compile(r"^extra-([1-9])$")
 MAX_EVENTOS = 3000
 TOPE_REGISTRO = 2 * 1024 * 1024
 TOPE_RESULTADOS = 256 * 1024
@@ -120,19 +122,49 @@ def mapa_publico():
         retos[clave] = {k: r[k] for k in ("etapa", "titulo", "archivo", "funcion", "region", "requiere")}
         retos[clave]["evidencia"] = [p["que"] for p in r["evidencia"]]
         retos[clave]["contexto"] = [p["que"] for p in r.get("contexto", [])]
-    return {"etapas": datos["etapas"], "retos": retos}
+    extras = {}
+    for clave, r in (datos.get("extras") or {}).items():
+        extras[clave] = {k: r[k] for k in ("titulo", "archivo", "funcion", "region")}
+        extras[clave]["evidencia"] = [p["que"] for p in r["evidencia"]]
+    return {"etapas": datos["etapas"], "retos": retos, "extras": extras}
 
 
-def _archivo_de(reto):
-    """Solo agent.py o provider.py, aunque alguien edite tests/microdesafios.json (nunca .env ni otro archivo)."""
-    if reto.get("archivo") not in ARCHIVOS_TODO:
+def _buscar(clave):
+    """(reto, es_extra) para «1.2» o «extra-1»; (None, False) si no existe."""
+    if RE_RETO.match(clave):
+        return mapa()["retos"].get(clave), False
+    m = RE_EXTRA.match(clave)
+    if m:
+        return (mapa().get("extras") or {}).get(m.group(1)), True
+    return None, False
+
+
+def _archivo_de(reto, extra=False):
+    """Solo agent.py o provider.py (u otro_proveedor.py para un extra), aunque alguien edite tests/microdesafios.json
+    (nunca .env ni otro archivo)."""
+    if reto.get("archivo") not in (ARCHIVOS_EXTRA if extra else ARCHIVOS_TODO):
         raise ValueError("Archivo no permitido en el mapa de microdesafíos.")
     return REPO / reto["archivo"]
 
 
-def _region_actual(reto):
-    texto = abrir_seguro(_archivo_de(reto), REPO, TOPE_CODIGO) or ""
+def _region_actual(reto, extra=False):
+    texto = abrir_seguro(_archivo_de(reto, extra), REPO, TOPE_CODIGO) or ""
     return comprobar.region_de(reto, texto), texto
+
+
+def _estado_de(reto, guardado, extra=False):
+    """Lo guardado por comprobar.py más el estado actual de la región."""
+    try:
+        region, _ = _region_actual(reto, extra)
+    except ValueError:
+        region = None
+    if region is None:
+        actual = {"estado": "sin_marcas"}
+    else:
+        h = comprobar.huella(region["cuerpo"])
+        actual = {"estado": "sin_empezar" if comprobar.sin_empezar(region) else "modificada", "huella": h,
+                  "cambio_sin_comprobar": bool(guardado.get("huella")) and guardado.get("huella") != h}
+    return dict(guardado, region=actual)
 
 
 def progreso():
@@ -142,24 +174,19 @@ def progreso():
     except ValueError as e:
         datos = {"error": str(e)}
     retos_guardados = datos.get("retos") if isinstance(datos.get("retos"), dict) else {}
-    retos = {}
-    for clave, reto in mapa()["retos"].items():
+    extras_guardados = datos.get("extras") if isinstance(datos.get("extras"), dict) else {}
+    datos_mapa = mapa()
+    retos, extras = {}, {}
+    for clave, reto in datos_mapa["retos"].items():
         guardado = retos_guardados.get(clave) if isinstance(retos_guardados.get(clave), dict) else {}
-        try:
-            region, _ = _region_actual(reto)
-        except ValueError:
-            region = None
-        if region is None:
-            actual = {"estado": "sin_marcas"}
-        else:
-            h = comprobar.huella(region["cuerpo"])
-            actual = {"estado": "sin_empezar" if comprobar.sin_empezar(region) else "modificada", "huella": h,
-                      "cambio_sin_comprobar": bool(guardado.get("huella")) and guardado.get("huella") != h}
-        retos[clave] = dict(guardado, region=actual)
+        retos[clave] = _estado_de(reto, guardado)
+    for clave, reto in (datos_mapa.get("extras") or {}).items():
+        guardado = extras_guardados.get(clave) if isinstance(extras_guardados.get(clave), dict) else {}
+        extras[clave] = _estado_de(reto, guardado, extra=True)
     entorno = datos.get("entorno") if isinstance(datos.get("entorno"), dict) else None
     secuencia = datos.get("secuencia") if isinstance(datos.get("secuencia"), int) else 0
     return tachar_json({"actualizado": datos.get("actualizado"), "secuencia": secuencia, "entorno": entorno, "retos": retos,
-                        "actividad": actividad(), "error": datos.get("error")})
+                        "extras": extras, "actividad": actividad(), "error": datos.get("error")})
 
 
 def actividad():
@@ -182,11 +209,11 @@ def actividad():
 
 
 def codigo_de_reto(clave):
-    """La función del participante que contiene la región del microdesafío, con la región señalada."""
-    reto = mapa()["retos"].get(clave)
+    """La función del participante que contiene la región del microdesafío (o del extra), con la región señalada."""
+    reto, extra = _buscar(clave)
     if reto is None:
         return None
-    texto = abrir_seguro(_archivo_de(reto), REPO, TOPE_CODIGO) or ""
+    texto = abrir_seguro(_archivo_de(reto, extra), REPO, TOPE_CODIGO) or ""
     lineas = texto.splitlines()
     region = comprobar.region_de(reto, texto)
     respuesta = {"reto": clave, "archivo": reto["archivo"], "funcion": reto["funcion"], "region": None,
@@ -214,15 +241,23 @@ def codigo_de_reto(clave):
 def solucion_de_reto(clave):
     """La región resuelta del checkpoint, solo después de un intento (D-73, propuesta v2 §3.4)."""
     datos = mapa()
-    reto = datos["retos"].get(clave)
+    reto, extra = _buscar(clave)
     if reto is None:
         return None
-    guardado = (progreso()["retos"].get(clave) or {})
+    estado = progreso()
+    guardado = (estado["extras"].get(RE_EXTRA.match(clave).group(1)) if extra else estado["retos"].get(clave)) or {}
     intentos = guardado.get("intentos") if isinstance(guardado.get("intentos"), int) else 0
     if intentos < 1 and guardado.get("estado") not in ("superado", "al_dia_por_checkpoint"):
         return {"reto": clave, "disponible": False,
                 "motivo": "La solución se habilita después de tu primer intento: escribe algo en tu región y ejecuta "
-                          "python comprobar.py {}.".format(clave)}
+                          "python comprobar.py {}.".format("extra " + clave.split("-")[1] if extra else clave)}
+    if extra:
+        try:
+            texto = comprobar.leer_solucion_extra(_archivo_de(reto, True).name, REPO)
+        except (OSError, ValueError):
+            texto = ""
+        region = comprobar.region_de(reto, texto)
+        return {"reto": clave, "disponible": True, "checkpoint": "extra", "lineas": region["cuerpo"] if region else []}
     checkpoint = datos["etapas"][clave.split(".")[0]]["checkpoint"]
     if not re.fullmatch(r"w0[1-6]", str(checkpoint)):
         raise ValueError("Checkpoint no permitido en el mapa de microdesafíos.")
@@ -431,11 +466,11 @@ def crear_manejador(token, puerto, ejecucion=None, sesion=None, origenes=(), pla
                     return self._responder(200, progreso())
                 if url.path == "/api/curso/codigo":
                     clave = uno("reto")
-                    resultado = codigo_de_reto(clave) if RE_RETO.match(clave) else None
+                    resultado = codigo_de_reto(clave) if RE_RETO.match(clave) or RE_EXTRA.match(clave) else None
                     return self._responder(200 if resultado else 404, resultado or {"error": "Microdesafío desconocido"})
                 if url.path == "/api/curso/solucion":
                     clave = uno("reto")
-                    resultado = solucion_de_reto(clave) if RE_RETO.match(clave) else None
+                    resultado = solucion_de_reto(clave) if RE_RETO.match(clave) or RE_EXTRA.match(clave) else None
                     return self._responder(200 if resultado else 404, resultado or {"error": "Microdesafío desconocido"})
                 if url.path == "/api/curso/corrida":
                     try:
