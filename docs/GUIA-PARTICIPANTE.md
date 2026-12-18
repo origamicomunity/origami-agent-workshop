@@ -106,7 +106,7 @@ El agente se detiene de verdad antes de enviar la petición al modelo, y la pág
 Elige un evento para ver qué componente actuó, qué función de tu código lo produjo, qué pasa y por qué, y los datos reales: el payload que salió, el JSON que trajo tu `enviar()` junto a lo que sacó tu `extraer()`, los tokens y el tiempo. Si un dato no vino en el evento, la página dice «No disponible» en vez de inventarlo.
 
 - `python comprobar.py ver 1 --continuo` hace la misma corrida sin pausas.
-- **Experimentos:** `python comprobar.py ver 1 --escenario error_401` (también `truncada` y `error_en_200`). Antes de ejecutar, la página te pide predecir qué vas a ver.
+- **Provoca un fallo por capa:** `python comprobar.py ver 1 --escenario timeout` (también `error_401`, `json_invalido`, `incompleta`, `error_en_200` y `truncada`). Antes de ejecutar, la página te pide predecir en qué capa falla; después, analizar la corrida en el diagrama.
 - `python agent.py --step 1 --mock` sigue funcionando, pero solo en la terminal: **la página dibuja únicamente lo que corre con `comprobar.py ver`**.
 
 ### Comandos
